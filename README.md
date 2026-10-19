@@ -2,13 +2,15 @@
 
 Persistent, evidence-backed project memory for AI coding agents.
 
+[![npm version](https://img.shields.io/npm/v/dsh-knowledge-core)](https://www.npmjs.com/package/dsh-knowledge-core) [![npm downloads](https://img.shields.io/npm/dm/dsh-knowledge-core)](https://www.npmjs.com/package/dsh-knowledge-core)
+
 Coding agents need project context that survives a conversation: architectural decisions, repository facts, and lessons worth keeping. DSH Knowledge Core stores that context in SQLite, with workspace/project scope, lifecycle status, and references to the evidence behind each entry.
 
 Records can reference files, Git snapshots, or sessions. Deterministic retrieval selects relevant knowledge, while on-demand Git checks help identify evidence that has changed. Use the core as an ESM library or connect it to DeepSeek Harness through the optional adapter.
 
 Your application decides what to store and how to use retrieved records. The core does not run an agent, call an LLM, provide semantic/vector search, or synchronize knowledge between machines. Automatic extraction and context injection are optional Harness adapter features.
 
-[Install](#requirements-and-installation) · [Quick start](#quick-start) · [Harness integration](#deepseek-harness-integration) · [Configuration](#configuration-and-data-storage) · [Limitations and security](#limitations-and-security)
+[**npm package**](https://www.npmjs.com/package/dsh-knowledge-core) · [Install](#requirements-and-installation) · [Quick start](#quick-start) · [Harness integration](#deepseek-harness-integration) · [Configuration](#configuration-and-data-storage) · [Limitations and security](#limitations-and-security)
 
 ## Key features
 
