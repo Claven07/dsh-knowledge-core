@@ -1,6 +1,6 @@
 {
   "name": "dsh-knowledge-core",
-  "version": "0.1.0",
+  "version": "0.1.1",
   "description": "Evidence-backed local project knowledge storage for coding agents",
   "keywords": [
     "ai-agents",
