@@ -2,6 +2,28 @@
   "name": "dsh-knowledge-core",
   "version": "0.1.0",
   "description": "Evidence-backed local project knowledge storage for coding agents",
+  "keywords": [
+    "ai-agents",
+    "coding-agents",
+    "project-memory",
+    "knowledge-base",
+    "sqlite",
+    "better-sqlite3",
+    "git-provenance",
+    "lexical-search",
+    "deepseek-harness",
+    "cordis",
+    "esm",
+    "typescript"
+  ],
+  "homepage": "https://github.com/Claven07/dsh-knowledge-core#readme",
+  "bugs": {
+    "url": "https://github.com/Claven07/dsh-knowledge-core/issues"
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/Claven07/dsh-knowledge-core.git"
+  },
   "license": "MIT",
   "type": "module",
   "engines": {

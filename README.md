@@ -2,49 +2,51 @@
 
 Persistent, evidence-backed project memory for AI coding agents.
 
-[![npm version](https://img.shields.io/npm/v/dsh-knowledge-core)](https://www.npmjs.com/package/dsh-knowledge-core) [![npm downloads](https://img.shields.io/npm/dm/dsh-knowledge-core)](https://www.npmjs.com/package/dsh-knowledge-core)
+[![npm version](https://img.shields.io/npm/v/dsh-knowledge-core)](https://www.npmjs.com/package/dsh-knowledge-core) [![npm downloads](https://img.shields.io/npm/dm/dsh-knowledge-core)](https://www.npmjs.com/package/dsh-knowledge-core) [![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](https://github.com/Claven07/dsh-knowledge-core/blob/main/LICENSE)
 
-Coding agents need project context that survives a conversation: architectural decisions, repository facts, and lessons worth keeping. DSH Knowledge Core stores that context in SQLite, with workspace/project scope, lifecycle status, and references to the evidence behind each entry.
+[Installation](#installation) · [Quick start](#quick-start) · [Architecture](#architecture) · [DeepSeek Harness integration](#deepseek-harness-integration) · [Available tools](#available-tools) · [Configuration and storage](#configuration-and-storage) · [Limitations and security](#limitations-and-security)
 
-Records can reference files, Git snapshots, or sessions. Deterministic retrieval selects relevant knowledge, while on-demand Git checks help identify evidence that has changed. Use the core as an ESM library or connect it to DeepSeek Harness through the optional adapter.
+---
 
-Your application decides what to store and how to use retrieved records. The core does not run an agent, call an LLM, provide semantic/vector search, or synchronize knowledge between machines. Automatic extraction and context injection are optional Harness adapter features.
+## What DSH Knowledge Core does
 
-[**npm package**](https://www.npmjs.com/package/dsh-knowledge-core) · [Install](#requirements-and-installation) · [Quick start](#quick-start) · [Harness integration](#deepseek-harness-integration) · [Configuration](#configuration-and-data-storage) · [Limitations and security](#limitations-and-security)
+Coding agents lose architectural decisions, repository conventions, and hard-won lessons once a session ends. DSH Knowledge Core persists that project context in a local SQLite database (`better-sqlite3`), organized by workspace and optional project scope, with explicit lifecycle statuses and references to the evidence behind each entry.
 
-## Key features
+Use it as a standalone ESM TypeScript/JavaScript library (`dsh-knowledge-core`) or connect it to DeepSeek Harness via the optional Cordis plugin adapter (`dsh-knowledge-core/plugin`).
 
-- **Local storage:** SQLite persistence through `better-sqlite3`, with automatic schema migrations.
-- **Scoped records:** Facts, decisions, and lessons organized by workspace and optional project, with file, Git, or session evidence.
-- **Explicit lifecycle:** Create, update, verify, archive, and supersede records through the repository API.
-- **Deterministic retrieval:** Ranked lexical matching with score explanations and conservative duplicate suppression; literal search is also available.
-- **Git provenance and freshness:** Capture clean, committed file references and compare their snapshots against the current repository.
-- **Knowledge health:** Inspect one record or a batch of up to 16 records without changing stored knowledge.
-- **Optional candidate extraction:** Conservative rules extract candidates from direct user messages in Harness.
-- **Harness tools and context:** Seven knowledge tools and bounded retrieval before agent steps.
+Your application controls what is stored and how retrieved records are used. The core library does not run an agent loop, call an LLM, perform embeddings or semantic/vector search, or synchronize data between machines. Automatic candidate extraction and pre-step context injection are optional features provided by the Harness adapter.
 
-## Requirements and installation
+## Key capabilities
 
-- Node.js 20+ and npm, on a Node major supported by `better-sqlite3`. The locked development/test tooling requires Node.js 20.19+ or 22.12+ on a supported major version.
-- ESM imports: use a `.mjs` file or a project with `"type": "module"`. JavaScript and TypeScript declarations are included; there is no CommonJS `require` export.
-- `better-sqlite3` is a native dependency; installation requires a compatible prebuilt binary or a working native build toolchain.
-- Git is required for source installation and Git provenance/freshness checks, but not for basic storage and retrieval.
+- **Local SQLite persistence:** Stores records and evidence via `better-sqlite3` with automatic schema migrations (`v1` to `v3`), SQLite WAL mode for file-backed databases, and `:memory:` support for temporary stores.
+- **Scoped, evidence-backed records:** Organizes `fact`, `decision`, and `lesson` records by `workspace` and optional `project`, backed by normalized `file`, `git`, or `session` evidence.
+- **Explicit lifecycle management:** Creates records as `candidate`, promotes them to `verified` via `repository.update()`, archives via `repository.archive()`, or replaces verified records within the same scope via `repository.supersede()`.
+- **Deterministic lexical retrieval:** Ranks active entries via `retrieveRelevantKnowledge()` using normalized token matching, centralized integer scoring weights, score explanations, and conservative near-duplicate suppression. Literal SQLite `LIKE` search (`repository.search()`) and filtered listing (`repository.list()`) are also built in.
+- **Local Git provenance and freshness:** Captures clean, committed file snapshots (`captureFileProvenance()`) and compares recorded snapshots against the current repository (`checkKnowledgeFreshness()`) without modifying Git state or contacting remotes.
+- **Bounded knowledge health checks:** Inspects one item (`checkKnowledgeHealth()`) or up to 16 items in a shared Git pass (`checkKnowledgeHealthBatch()`) without mutating lifecycle status or retrieval eligibility.
+- **Optional DeepSeek Harness adapter:** Exposes seven model-facing knowledge tools, bounded `agent/pre-step` context injection, and opt-in rule-based candidate extraction from direct human-authored user messages.
 
-Install the library in your Node.js project:
+## Installation
 
-```sh
+Install the core package in your Node.js project:
+
+```bash
 npm install dsh-knowledge-core
 ```
 
-If a prebuilt native binary is unavailable, compilation requires Python and platform C/C++ build tools: Visual Studio's C++ workload on Windows, Xcode Command Line Tools on macOS, or `make` and a compiler on Unix. See the [node-gyp prerequisites](https://github.com/nodejs/node-gyp#installation). A separate SQLite server is not required.
+### Requirements
 
-Use `npm view dsh-knowledge-core version engines` to inspect the release supplied by your registry. For a source checkout, see [Development](#development). A Harness runtime is not needed to use the core entry point.
+- **Node.js and npm:** Requires Node.js `>=20` on a major version supported by `better-sqlite3`. Locked development and test tooling targets Node.js `20.19+` or `22.12+` on a supported major release.
+- **ESM-only public API:** Import from an `.mjs` file or a project with `"type": "module"`. Compiled JavaScript and TypeScript `.d.ts` declarations are included; CommonJS `require()` is not exported.
+- **Native `better-sqlite3` build:** Installation requires a compatible prebuilt binary or a working native C/C++ toolchain (Python plus Visual Studio C++ workload on Windows, Xcode Command Line Tools on macOS, or `make` and a compiler on Unix; see [node-gyp prerequisites](https://github.com/nodejs/node-gyp#installation)). No separate SQLite server is required.
+- **Git (conditional):** Required for Git provenance capture, freshness checks, health checks, and Git-based installations, not for basic storage and lexical retrieval.
+- **Standalone core:** Importing `dsh-knowledge-core` does not load DeepSeek Harness packages.
 
 ## Quick start
 
-Save this as `quick-start.mjs` in a project where the package is installed, then run `node quick-start.mjs`:
+Save this file as `quick-start.mjs` in a project with `dsh-knowledge-core` installed and run `node quick-start.mjs`:
 
-```js
+```javascript
 import {
   KnowledgeRepository,
   KnowledgeStore,
@@ -55,17 +57,22 @@ const store = new KnowledgeStore(".dsh-knowledge/knowledge.sqlite");
 const repository = new KnowledgeRepository(store);
 const scope = { workspace: process.cwd(), project: "payments" };
 
-repository.create({
+const created = repository.create({
   type: "decision",
   content: "Store project knowledge in SQLite.",
   scope,
-  evidence: [{
-    type: "file",
-    source: "quick-start.mjs",
-    locator: "repository.create",
-    timestamp: new Date().toISOString(),
-  }],
+  evidence: [
+    {
+      type: "file",
+      source: "quick-start.mjs",
+      locator: "repository.create",
+      timestamp: new Date().toISOString(),
+    },
+  ],
 });
+
+// Optional: review and promote explicit candidates to verified status.
+repository.update(created.id, { status: "verified" });
 
 const matches = retrieveRelevantKnowledge(
   repository,
@@ -77,61 +84,126 @@ console.log(matches.map(({ knowledge }) => knowledge.content));
 store.close();
 ```
 
-On a fresh database, this prints `[ 'Store project knowledge in SQLite.' ]`. The record persists in `.dsh-knowledge/knowledge.sqlite` after the store closes; each run creates another candidate. File evidence here points to the example you saved. It is caller-supplied metadata, not a file-content check or captured Git snapshot.
+On a fresh database, this prints:
 
-New records start as `candidate`. Explicit candidates, including this example, are eligible for ranked retrieval immediately; automatically extracted candidates require verification first. After reviewing a record, an application can mark it verified with `repository.update(id, { status: "verified" })`. Use `repository.archive(id)` to archive it, or `repository.supersede(id, replacementId)` to replace a verified record with another verified record in the same scope.
+```text
+[ 'Store project knowledge in SQLite.' ]
+```
 
-`repository.search(query, filters)` performs literal substring matching. `retrieveRelevantKnowledge()` returns ranked records with scores and explanations, includes workspace-wide knowledge alongside the selected project, and excludes archived/superseded records.
+### Understanding lifecycle, scope, and retrieval
 
-Pass scope filters to `repository.list()` and `repository.search()` explicitly: without filters they can return records across all workspaces, projects, and lifecycle states. For those methods, `project: null` selects workspace-wide records; omitting `project` does not filter projects. Ranked retrieval always requires a workspace and, without a project, selects only workspace-wide records.
-
-The public core also exports `captureFileProvenance()`, `checkKnowledgeFreshness()`, `checkKnowledgeHealth()`, and `checkKnowledgeHealthBatch()`. Health and freshness checks take an explicit `workspaceDirectory`; storing file evidence alone does not capture Git provenance.
+- **Initial status and visibility:** Records created with `repository.create()` start as `candidate`. Explicit candidates (`creationOrigin: "explicit"`) are eligible for `retrieveRelevantKnowledge()` immediately; automatically extracted candidates (`creationOrigin: "automatic"`) stay excluded until verified with `repository.update(id, { status: "verified" })`.
+- **Archiving and superseding:** Call `repository.archive(id)` to archive a record, or `repository.supersede(id, replacementId)` to mark a verified record as superseded by another verified record in the same workspace and project scope.
+- **Scope filtering behavior:**
+  - `retrieveRelevantKnowledge()` always requires `workspace`. Passing `project` includes both matching project records and workspace-wide records (`project: null`), and excludes `archived` and `superseded` records. Omitting `project` selects workspace-wide records only.
+  - `repository.list()` and `repository.search()` return records across all workspaces, projects, and statuses when called without filters. Pass `workspace` and `project` explicitly (use `project: null` for workspace-wide entries; omitting `project` leaves project unfiltered).
+- **Provenance and health APIs:** The core entry point also exports `captureFileProvenance()`, `checkKnowledgeFreshness()`, `checkKnowledgeHealth()`, and `checkKnowledgeHealthBatch()`. File evidence passed to `repository.create()` is caller-supplied metadata until Git provenance is captured; freshness and health checks require an explicit `workspaceDirectory`.
 
 ## Architecture
 
-```mermaid
-flowchart TD
-    Harness["DeepSeek Harness tools and hooks"] --> Adapter["DSH adapter"]
-    Adapter --> Repository["KnowledgeRepository"]
-    Application["ESM application"] --> Repository
-    Repository --> Store["KnowledgeStore"]
-    Store --> SQLite[("Local SQLite database")]
+DSH Knowledge Core separates the Harness-agnostic core library (`src/knowledge`) from the optional DeepSeek Harness Cordis adapter (`src/harness`):
+
+```text
++----------------------------------+    +--------------------------+
+| DeepSeek Harness (tools & hooks) |    |   Your ESM application   |
++----------------------------------+    +--------------------------+
+                 |                                   |
+                 v                                   |
++----------------------------------+                 |
+| DSH adapter                      |                 |
+| (dsh-knowledge-core/plugin)      |                 |
++----------------------------------+                 |
+                 |                                   |
+                 +-----------------+-----------------+
+                                   |
+                                   v
+                 +----------------------------------+
+                 |       KnowledgeRepository        |
+                 | (CRUD, literal search, ranked    |
+                 |  retrieval, extraction, Git &    |
+                 |  health inspection APIs)         |
+                 +----------------------------------+
+                                   |
+                                   v
+                 +----------------------------------+
+                 |          KnowledgeStore          |
+                 |    (SQLite / better-sqlite3)     |
+                 +----------------------------------+
 ```
 
-| Public entry point | Purpose |
-| --- | --- |
-| `dsh-knowledge-core` | Storage, repository, ranked retrieval, extraction helpers, Git inspection, health checks, and their TypeScript types. |
-| `dsh-knowledge-core/plugin` | Cordis plugin with named `name`, `inject`, `Config`, and `apply` exports, plus a default plugin object. |
+### Public entry points
 
-The core entry point works independently of the Harness adapter. Git inspection runs locally and does not fetch missing objects or contact remotes.
+| Entry point | Purpose |
+| --- | --- |
+| `dsh-knowledge-core` | Storage, repository, ranked retrieval, candidate extraction helpers, Git provenance/freshness, health checks, and TypeScript types. |
+| `dsh-knowledge-core/plugin` | Optional Cordis plugin adapter exporting `name`, `inject`, `Config`, `apply`, and a default plugin object. |
+
+### Retrieval and Git inspection behavior
+
+- **Deterministic lexical ranking:** `retrieveRelevantKnowledge()` Unicode-normalizes (`NFKC`) and lowercases text, splits on punctuation, filters stopwords, and scores up to 16 meaningful query tokens using hierarchical integer weights (exact normalized phrase `1,000`, exact token `100`, partial token `40`, token coverage up to `400` — multiplied by `10,000` so textual relevance always outranks scope `1,000`, `verified` status `100`, `preferredTypes` `10` per preference rank, evidence availability `0-3`, and relative freshness `1-4` measured against the newest match in the same query). Conservative near-duplicate suppression keeps the higher-ranked entry when two records share type, exact scope, and >= 90% token overlap in token order (for >= 8 tokens) without differing on negation/contrast terms.
+- **Local-only Git inspection:** Git provenance and freshness checks invoke local `git` commands with bounded timeouts (default 1.5s per command, 8s total budget, up to 16 checks) and never fetch missing objects or contact remotes.
 
 ## DeepSeek Harness integration
 
-The adapter targets Harness `0.2.0-rc.2`. Its optional peer requirements are `@deepseek-ai/dsh-agent`, `@deepseek-ai/dsh-llm`, `@deepseek-ai/dsh-session`, and `@deepseek-ai/dsh-tools` at exactly `0.2.0-rc.2`, plus `@deepseek-ai/cordis` `~4.0.4` and `@deepseek-ai/schemastery` `~3.18.4`. Use a matching DSH CLI/runtime, pnpm, and a configured profile. Compatibility with other Harness releases is not established.
+The optional adapter in `dsh-knowledge-core/plugin` targets DeepSeek Harness `0.2.0-rc.2` with optional peer dependencies:
 
-The package exports the adapter at `dsh-knowledge-core/plugin`. Its `dsh.bundle.patch` points to [cordis.patch.yml](cordis.patch.yml), which retains the plugin ID `dsh-knowledge` and registration name `dsh-knowledge/plugin`. Install under the `dsh-knowledge` dependency alias so that registration resolves.
+- `@deepseek-ai/dsh-agent`, `@deepseek-ai/dsh-llm`, `@deepseek-ai/dsh-session`, and `@deepseek-ai/dsh-tools` at `0.2.0-rc.2`
+- `@deepseek-ai/cordis` (`~4.0.4`) and `@deepseek-ai/schemastery` (`~3.18.4`)
 
-For an npm installation, replace `<profile>` with your profile name, such as `web`:
+Compatibility with other Harness releases is not established. Use a matching DSH CLI/runtime, `pnpm`, and a configured profile.
 
-```sh
+### Installing the plugin
+
+The package's `dsh.bundle.patch` field points to [`cordis.patch.yml`](https://github.com/Claven07/dsh-knowledge-core/blob/main/cordis.patch.yml), which preserves the plugin ID `dsh-knowledge` and registration name `dsh-knowledge/plugin`. Install the package under the `dsh-knowledge` dependency alias so registration resolves cleanly.
+
+From npm (replace `<profile>` with your profile name, such as `web`):
+
+```bash
 dsh plugin --profile <profile> add dsh-knowledge@npm:dsh-knowledge-core
 ```
 
-For a built [local checkout](#development), replace the absolute path and profile name:
+From a built local checkout:
 
-```sh
+```bash
 dsh plugin --profile <profile> add "dsh-knowledge@file:/absolute/path/to/dsh-knowledge-core"
 ```
 
-Or install from the repository:
+From GitHub:
 
-```sh
+```bash
 dsh plugin --profile <profile> add dsh-knowledge@github:Claven07/dsh-knowledge-core
 ```
 
-Git installations build through `prepare`. If pnpm blocks required build scripts, review the packages and allow the exact build entries it reports in the profile's `pnpm-workspace.yaml` before retrying. See pnpm's [package aliases](https://pnpm.io/aliases) documentation for the dependency-name behavior.
+Git installs compile via the package `prepare` script. If `pnpm` blocks install-time build scripts, review the packages and allow the exact build entries it reports in the profile's `pnpm-workspace.yaml` before retrying. See pnpm's [package aliases documentation](https://pnpm.io/aliases) for alias behavior.
 
-Add an ID-targeted override to `<resolved DSH home>/profiles/<profile>/cordis.patch.yml` (by default `~/.dsh/profiles/<profile>/cordis.patch.yml`) to select a project and opt into extraction:
+### Runtime hooks and adapter behavior
+
+- **Pre-step context injection (`agent/pre-step`):** Passes the latest user-authored message text to `retrieveRelevantKnowledge()`, retrieves at most 4 unseen entries in scope (active session `cwd` plus configured `project`, or workspace-wide only when no project is set), and injects up to 1,800 characters inside a quoted `<dsh-knowledge>` block labeled as untrusted data. Session injection tracking runs in memory across `session/event` and `session/disposed` without persisting session events to SQLite.
+- **Git provenance on tool creation:** When `knowledge_add` receives file evidence and the requested `workspace` matches the active session `cwd`, it attempts read-only Git provenance capture for clean, committed tracked files and attaches current-session evidence when available.
+- **Opt-in candidate extraction:** When `automaticExtraction: true` is configured, a bounded single-worker queue inspects direct human-authored `user/message` events (`source.kind === "user"`) after `turn/end` using conservative rule-based patterns for explicit decisions, project facts, corrections, constraints, and causal failure/fix statements. Extracted records are stored as candidates with `creationOrigin: "automatic"` and compact session references (not full transcripts), and remain excluded from ranked retrieval until explicitly verified through the core API.
+
+## Available tools
+
+When loaded in DeepSeek Harness, `dsh-knowledge-core/plugin` registers seven model-facing tools via `ctx.tools.register()`:
+
+- **`knowledge_add`** — Create a `fact`, `decision`, or `lesson` candidate with optional caller evidence and current-session evidence when available; attempts Git provenance capture for clean tracked files in the active session workspace and rejects common secret patterns.
+- **`knowledge_search`** — Perform literal substring (`LIKE`) search over stored content with optional `workspace`, `project` (or `null` for workspace-wide), `type`, `status`, `creationOrigin`, and `limit` filters (default 10, max 20).
+- **`knowledge_list`** — List records filtered by `workspace`, `project` (or `null`), `type`, `status`, or `creationOrigin` (default 10, max 20).
+- **`knowledge_get`** — Read one record by ID within the active or selected scope (including up to 8 summarized evidence entries); passing `includeHealth: true` runs an observational live health check in the active session workspace and configured project.
+- **`knowledge_archive`** — Archive a record by ID within the active or selected scope.
+- **`knowledge_check_freshness`** — Compare Git-backed file evidence for one record against live repository state in the active session workspace and configured project (read-only; returns `current`, `potentially_stale`, or `unverifiable`).
+- **`knowledge_health`** — Check live Git evidence health for 1–16 record IDs in the active session workspace and configured project; passing `includeGuidance: true` appends deterministic advisory follow-up guidance without extra Git work.
+
+## Configuration and storage
+
+All Cordis plugin configuration options are optional.
+
+- **`databasePath`** — *Default:* `<resolved DSH home>/knowledge/knowledge.sqlite`. SQLite database file path; relative paths resolve against the process working directory.
+- **`dshHome`** — *Default:* `DSH_HOME`, falling back to `~/.dsh`. Overrides the Harness home directory used to resolve the default database path.
+- **`project`** — *Default:* unset (no project label). Sets the default project label for tools, automatic extraction, and pre-step retrieval.
+- **`automaticExtraction`** — *Default:* `false`. Enables conservative rule-based candidate extraction from direct human-authored user messages.
+
+To configure options in DeepSeek Harness, add an ID-targeted override to `<resolved DSH home>/profiles/<profile>/cordis.patch.yml` (by default `~/.dsh/profiles/<profile>/cordis.patch.yml`):
 
 ```yaml
 - id: dsh-knowledge
@@ -141,42 +213,18 @@ Add an ID-targeted override to `<resolved DSH home>/profiles/<profile>/cordis.pa
     automaticExtraction: true
 ```
 
-An override replaces the row's configuration, so include all settings you need to retain.
+An override replaces the full configuration row for `dsh-knowledge`, so include every setting you need to retain.
 
-| Tool | Purpose |
-| --- | --- |
-| `knowledge_add` | Create a candidate with caller evidence and current-session evidence when available. |
-| `knowledge_search` | Search stored content literally with scope and lifecycle filters. |
-| `knowledge_list` | List records by scope, type, status, or creation origin. |
-| `knowledge_get` | Read a record; `includeHealth: true` requests a live health check. |
-| `knowledge_archive` | Archive a record in the selected scope. |
-| `knowledge_check_freshness` | Compare Git-backed evidence in the active workspace/configured project. |
-| `knowledge_health` | Check 1–16 IDs; `includeGuidance: true` adds advisory follow-up guidance. |
+### Storage and scope notes
 
-Before agent steps, the adapter retrieves at most four relevant records and injects up to 1,800 characters of quoted context. `knowledge_add` attempts Git provenance capture for clean, tracked file evidence when the requested workspace matches the active session.
+- **Core vs. plugin paths:** The core `KnowledgeStore` requires an explicit path (such as `.dsh-knowledge/knowledge.sqlite` or `:memory:`), creates missing parent directories automatically, and enables SQLite WAL mode for file-backed stores. With no overrides, the plugin writes to `~/.dsh/knowledge/knowledge.sqlite`.
+- **Workspace resolution in Harness:** The adapter reads `cwd` from the active session header because the Session header does not provide a project label. Without a configured `project`, tools and pre-step retrieval default to workspace-wide knowledge; tools with a `project` parameter accept `project: null` to target workspace-wide entries explicitly.
 
-## Configuration and data storage
+## Development and testing
 
-All plugin settings are optional:
+Clone the repository, install dependencies, build, typecheck, and run the test suite:
 
-| Option | Default | Behavior |
-| --- | --- | --- |
-| `databasePath` | `<resolved DSH home>/knowledge/knowledge.sqlite` | SQLite file path; relative paths resolve against the process working directory. |
-| `dshHome` | `DSH_HOME`, then `~/.dsh` | Override the Harness home used by the default database path. |
-| `project` | No project label | Select the default project for tools, extraction, and pre-step retrieval. |
-| `automaticExtraction` | `false` | Enable rule-based candidate extraction from direct user messages. |
-
-With no home override, the plugin stores data in `~/.dsh/knowledge/knowledge.sqlite`. The core library requires an explicit database path; the quick start uses `.dsh-knowledge/knowledge.sqlite`. `KnowledgeStore` creates parent directories and supports `:memory:` for temporary databases. File-backed databases use SQLite WAL mode.
-
-The adapter uses the active session's `cwd` as its workspace. Without a configured project, tools and pre-step retrieval use workspace-wide knowledge. Tools with a project parameter accept `project: null` to select workspace-wide records explicitly.
-
-When extraction is enabled, bounded direct-user statements are processed after each turn. The detector stores the selected statement as a candidate with a compact session reference, rather than a full transcript. Extracted records have `creationOrigin: "automatic"`; inspect them with `knowledge_list`. They enter ranked retrieval only after explicit verification through the core API.
-
-## Development
-
-Clone the repository and install its development dependencies:
-
-```sh
+```bash
 git clone https://github.com/Claven07/dsh-knowledge-core.git
 cd dsh-knowledge-core
 npm ci
@@ -185,26 +233,32 @@ npm run typecheck
 npm test
 ```
 
-`npm ci` runs the package's `prepare` script, which builds with TypeScript; `npm run build` rebuilds explicitly. The build emits ESM JavaScript and TypeScript declarations in `dist/`. `npm run typecheck` checks `src/` without emitting files; `npm test` runs `tests/**/*.test.ts` with Vitest in a Node.js environment.
+- `npm ci` runs the `prepare` script, which executes `npm run build` (`tsc -p tsconfig.json`) and emits ESM JavaScript and `.d.ts` declarations into `dist/`.
+- `npm run typecheck` checks `src/` with `tsc -p tsconfig.json --noEmit`.
+- `npm test` runs `tests/**/*.test.ts` with Vitest in Node.js.
 
-To use the built checkout in another Node.js project, run this from that project, replacing the path:
+To test a local built checkout inside another Node.js project:
 
-```sh
+```bash
 npm install "/absolute/path/to/dsh-knowledge-core"
 ```
 
 ## Limitations and security
 
-- Retrieval uses local lexical matching and scans active records in scope. It does not use embeddings or semantic search.
-- Extraction recognizes a narrow set of explicit statements and may miss useful knowledge. Assistant assertions and tool outcomes are not treated as evidence for automatic candidates; there is no model-facing verification tool.
-- Health and freshness are on-demand evidence checks, not proof that a claim is true. `current` means checkable Git-backed snapshots match; `potentially_stale` signals a changed or missing source; `unverifiable` means evidence could not be checked. These checks do not alter lifecycle status or retrieval eligibility.
-- Git checks are bounded snapshot comparisons. They do not follow renames or identify every historical edit. Missing objects, unsafe paths, configured filters, and hidden index state can make evidence unverifiable.
-- Workspace scope uses the supplied string without filesystem canonicalization. Use consistent workspace paths and configure project labels explicitly. Data stays in the selected SQLite database; synchronization is not provided.
-- Workspace/project scope is a filtering convention, not an access-control boundary. The trusted repository API can read across scopes. Protect access to the SQLite database and its WAL/SHM files and backups; exclude private project-memory files from version control.
-- The Harness ingestion tool and automatic extraction reject common secret patterns, but this filtering is not comprehensive. The trusted core repository API does not scan secrets. Do not store credentials or sensitive personal data.
-- Injected knowledge is quoted and labeled as untrusted data. Review stored content before relying on it or marking it verified.
-- Harness places retrieved content in the agent's model context. Local SQLite storage does not prevent that content from being sent to the configured model provider.
+- **Lexical retrieval only:** Ranked retrieval scans active records in scope using local lexical matching. Embeddings, vector indexes, and semantic search are not implemented.
+- **Narrow automatic extraction:** Rule-based extraction covers only a bounded set of explicit user statements and may miss valid knowledge. Assistant assertions and tool outcomes are not treated as evidence for automatic candidates, outcome-evidence observation remains dormant pending an authoritative upstream execution-binding contract, and there is no model-facing verification tool.
+- **Health and freshness semantics:** `checkKnowledgeFreshness()` and `checkKnowledgeHealth()` are on-demand snapshot checks, not proof that a claim is true or verified. `current` means checkable Git-backed snapshots match; `potentially_stale` indicates a changed or missing file; `unverifiable` means evidence could not be checked. Neither check mutates lifecycle status or retrieval eligibility.
+- **Git inspection bounds:** Snapshot comparisons are bounded, do not follow renames, do not detect every historical edit later reverted, and perform no Git network operations. Missing commits/objects, unsafe or symlinked paths, configured clean/process filters, and index flags (`assume-unchanged`, `skip-worktree`) result in `unverifiable`.
+- **Workspace strings and local persistence:** `scope.workspace` uses the supplied string without filesystem canonicalization; keep workspace paths consistent and configure project labels explicitly. Knowledge remains in the local SQLite file with no built-in synchronization.
+- **Scope is not access control:** Workspace and project scopes are filtering conventions rather than security boundaries. Any caller with access to the trusted repository API or SQLite file can read across scopes. Restrict access to the `.sqlite` file, its `-wal`/`-shm` sidecar files, and backups, and exclude private project-memory databases from version control.
+- **Partial secret filtering:** The Harness `knowledge_add` tool and automatic extraction reject common secret patterns, but this filtering is not comprehensive. The trusted core repository API performs no secret scanning. Never store credentials, API keys, or sensitive personal data.
+- **Untrusted content and model context:** Pre-step injection quotes and labels stored entries as untrusted data inside `<dsh-knowledge>` tags, and retrieved content is sent to the configured model provider as part of agent context. Review stored records before trusting them or marking them `verified`.
 
-## License
+## License and links
 
-[MIT](LICENSE) — Copyright (c) 2026 Claven07.
+[MIT License](https://github.com/Claven07/dsh-knowledge-core/blob/main/LICENSE) — Copyright (c) 2026 Claven07.
+
+- **npm package:** [npmjs.com/package/dsh-knowledge-core](https://www.npmjs.com/package/dsh-knowledge-core)
+- **GitHub repository:** [github.com/Claven07/dsh-knowledge-core](https://github.com/Claven07/dsh-knowledge-core)
+- **Issue tracker:** [github.com/Claven07/dsh-knowledge-core/issues](https://github.com/Claven07/dsh-knowledge-core/issues)
+- **Plugin bundle patch:** [cordis.patch.yml](https://github.com/Claven07/dsh-knowledge-core/blob/main/cordis.patch.yml)
